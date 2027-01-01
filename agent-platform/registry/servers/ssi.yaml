@@ -1,0 +1,15 @@
+kind: MCPServer
+id: mcp:ssi
+name: Standing settlement instructions (golden source)
+owner_team: team:ops-ai
+endpoint: https://mcp.platform.example/ssi/mcp
+protocol_version: "2026-07-28"
+data_classification: confidential
+tools:
+  - {name: get_ssi, side_effect: read, data_classification: confidential}
+  - {name: get_ssi_history, side_effect: read, data_classification: confidential}
+  - name: update_trade_ssi
+    side_effect: write
+    data_classification: confidential
+    approvals: 2               # four-eyes: changing where money goes
+    approver_roles: [ops_supervisor]

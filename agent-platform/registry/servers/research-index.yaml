@@ -1,0 +1,13 @@
+kind: MCPServer
+id: mcp:research-index
+name: Research index (barrier-partitioned)
+owner_team: team:research-ai
+endpoint: https://mcp.platform.example/research-index/mcp
+protocol_version: "2026-07-28"
+data_classification: confidential
+tools:
+  # The server filters every result by the caller context the gateway signs (who the agent acts for and
+  # their ceiling), so callers below confidential get public and internal material only.
+  - {name: search_research, side_effect: read, data_classification: confidential, filters_by_caller: true}
+  - {name: get_chunk, side_effect: read, data_classification: confidential, filters_by_caller: true}
+  - {name: compute_from_table, side_effect: read, data_classification: confidential, filters_by_caller: true}

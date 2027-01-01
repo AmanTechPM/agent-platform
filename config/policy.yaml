@@ -1,0 +1,83 @@
+# Runtime authorization policy: one decision point, used by all three enforcement points (model, tool and agent
+# gateways). Each rule names a built-in check from src/agentplatform/controlplane/policy.py; this file decides
+# which checks apply to which action and whether a rule blocks (`enforce`) or only records what it would have
+# blocked (`monitor`), which is how a new rule is rolled out without surprising application teams.
+#
+# The decision contract (request in, allow/deny + reasons + obligations out) is deliberately the same shape as
+# Cedar or OPA, so the engine can be replaced without touching the enforcement points (ADR-0003).
+# Token validity (signature, audience, expiry, revocation) and the caller's proof of identity are checked by the
+# enforcement point before these rules run.
+
+version: "2026.11.0"
+default: deny
+
+rules:
+  - id: P01
+    name: Sender-constrained token
+    description: The authenticated caller is the current actor of the token, so a token copied to another agent is useless.
+    actions: [model.invoke, tool.call, agent.delegate]
+    check: caller_is_current_actor
+    mode: enforce
+
+  - id: P02
+    name: Caller is active
+    description: The acting agent's approved version is active or deprecated, never draft, submitted, suspended or retired.
+    actions: [model.invoke, tool.call, agent.delegate]
+    check: caller_active
+    mode: enforce
+
+  - id: P03
+    name: Scope covers the action
+    description: The token carries the scope for this exact tool, model tier or agent.
+    actions: [model.invoke, tool.call, agent.delegate]
+    check: scope_covers
+    mode: enforce
+
+  - id: P04
+    name: Resource is registered and approved
+    description: The tool is on an active server and in the caller's approved allowlist; the target agent is active.
+    actions: [model.invoke, tool.call, agent.delegate]
+    check: resource_registered
+    mode: enforce
+
+  - id: P05
+    name: Data stays within the ceiling
+    description: Neither the payload, the tool's data nor the target agent's ceiling is below what the chain may handle.
+    actions: [model.invoke, tool.call, agent.delegate]
+    check: within_ceiling
+    mode: enforce
+
+  - id: P06
+    name: Model tier is eligible for the data
+    description: Confidential data only goes to internal models; restricted data to none.
+    actions: [model.invoke]
+    check: model_tier_eligible
+    mode: enforce
+
+  - id: P07
+    name: Both sides consent to the delegation
+    description: The caller lists the target in delegates_to and the target lists the caller in accepts_from.
+    actions: [agent.delegate]
+    check: delegation_consent
+    mode: enforce
+
+  - id: P08
+    name: Human approval for side effects
+    description: Write and external tools need the approvals their server declares, from entitled people other than the requester.
+    actions: [tool.call]
+    check: approvals
+    mode: enforce
+
+  - id: P09
+    name: Per-task budget
+    description: Tool calls per task stay within the agent's budget. Monitor-only while teams calibrate their budgets.
+    actions: [tool.call, model.invoke]
+    check: budgets
+    mode: monitor
+
+  - id: P10
+    name: Deprecation notice
+    description: Calls to or from a deprecated agent succeed but carry a notice with the sunset date.
+    actions: [model.invoke, tool.call, agent.delegate]
+    check: deprecation_notice
+    mode: enforce

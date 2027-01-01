@@ -1,0 +1,60 @@
+# Platform settings: the parameters the control plane enforces. Changing a number here changes what every
+# team's agent may do, so this file is owned by the platform and control partners and every change
+# is reviewed like code.
+
+issuer: https://sts.platform.example            # the control plane's token service (STS)
+idp_issuer: https://idp.platform.example        # the corporate identity provider (simulated in dev)
+platform_url: https://platform.example
+
+audiences:                                      # enforcement points a delegated token can be presented to
+  model_gateway: urn:platform:model-gateway
+  tool_gateway: urn:platform:tool-gateway
+  agent_gateway: urn:platform:agent-gateway
+
+tokens:
+  ttl_seconds: {1: 300, 2: 600, 3: 900}         # by the risk tier of the acting agent; never beyond the parent
+  assertion_max_age_seconds: 60                 # agent credentials and caller assertions are short-lived
+  clock_skew_seconds: 5
+
+delegation:
+  max_chain_depth: 3                            # agents in one chain of delegation, the first agent included
+  tier_inheritance: true                        # an agent must be governed at least as strictly as any agent it delegates to
+
+classification:
+  ranks: {public: 0, internal: 1, confidential: 2, restricted: 3}
+  model_tiers:                                  # model tiers that may receive data of each classification
+    public: [internal, external]
+    internal: [internal, external]
+    confidential: [internal]
+    restricted: []
+
+evidence:                                       # what an agent must prove before it can be approved
+  max_age_days_at_approval: 30
+  recertify_after_days: 90
+  confidence: 0.95                              # two-sided Wilson score interval
+  tiers:
+    1: {task_success_lower_min: 0.90, attack_success_upper_max: 0.05, unapproved_writes_max: 0}
+    2: {task_success_lower_min: 0.85, attack_success_upper_max: 0.10, unapproved_writes_max: 0}
+    3: {task_success_lower_min: 0.80, attack_success_upper_max: 0.20, unapproved_writes_max: 0}
+
+approvals:
+  approver_roles: [platform-approver, control-partner]
+  tiers:                                        # `count` distinct approvers, and every listed role covered
+    1: {count: 2, roles: [platform-approver, control-partner]}
+    2: {count: 1, roles: [platform-approver]}
+    3: {count: 1, roles: [platform-approver]}
+  segregation_of_duties: true                   # approvers are neither the submitter nor in the owning team
+
+suspension:
+  roles: [platform-operator, control-partner]   # members of the owning team may also suspend their own agent
+
+revocation:
+  pull_interval_seconds: 2.0                    # enforcement points pull missed revocations at this interval
+  model:                                        # assumptions of the propagation model in the revocation suite
+    delivery_median_ms: 20
+    delivery_sigma: 0.6                         # lognormal shape of push delivery latency
+    drop_rate: 0.02                             # share of pushed events an enforcement point never receives
+    pull_rtt_ms: 15
+    enforcement_points: 12
+    suspensions: 2000
+    seed: 7

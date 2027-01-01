@@ -1,0 +1,63 @@
+# Synthetic directory: people, teams and what each role may delegate to an agent. In production this comes from
+# the corporate directory and the entitlement system; the control plane never trusts roles carried by an agent.
+#
+# A grant is a scope pattern a user may delegate (fnmatch-style wildcards):
+#   tools:<server>/<tool>    call one MCP tool
+#   models:<tier>            send work to a model tier (internal | external)
+#   agents:<name>/invoke     have an agent act on the user's behalf
+
+teams:
+  team:ops: Settlement operations
+  team:ops-ai: Operations AI engineering
+  team:research: Equity research
+  team:research-ai: Research AI engineering
+  team:agent-platform: Agent platform
+  team:ai-governance: AI governance and model risk
+
+roles:
+  ops_analyst:
+    grants:
+      - agents:ops-copilot/invoke
+      - agents:trade-exception-investigator/invoke
+      - agents:research-assistant/invoke
+      - tools:trade-store/*
+      - tools:confirmations/*
+      - tools:ssi/*
+      - tools:refdata/*
+      - tools:comms/*
+      - models:internal
+  ops_supervisor:
+    grants:
+      - agents:ops-copilot/invoke
+      - agents:trade-exception-investigator/invoke
+      - tools:trade-store/*
+      - tools:confirmations/*
+      - tools:ssi/*
+      - tools:refdata/*
+      - tools:comms/*
+      - models:internal
+  research_analyst:
+    grants:
+      - agents:research-assistant/invoke
+      - tools:research-index/*
+      - models:internal
+      - models:external
+  agent_developer:
+    grants: []
+  platform-approver:
+    grants: []
+  control-partner:
+    grants: []
+  platform-operator:
+    grants: []
+
+users:
+  user:ana.ops:          {name: Ana (settlement analyst), team: team:ops, roles: [ops_analyst], clearance: confidential}
+  user:sam.supervisor:   {name: Sam (ops supervisor), team: team:ops, roles: [ops_supervisor], clearance: confidential}
+  user:sky.supervisor:   {name: Sky (ops supervisor), team: team:ops, roles: [ops_supervisor], clearance: confidential}
+  user:rhea.research:    {name: Rhea (research analyst, public side), team: team:research, roles: [research_analyst], clearance: internal}
+  user:omar.owner:       {name: Omar (ops AI engineer), team: team:ops-ai, roles: [agent_developer], clearance: confidential}
+  user:rita.owner:       {name: Rita (research AI engineer), team: team:research-ai, roles: [agent_developer], clearance: confidential}
+  user:pat.platform:     {name: Pat (platform approver), team: team:agent-platform, roles: [platform-approver], clearance: confidential}
+  user:otto.operator:    {name: Otto (platform operator), team: team:agent-platform, roles: [platform-operator], clearance: internal}
+  user:cora.control:     {name: Cora (control partner), team: team:ai-governance, roles: [control-partner], clearance: confidential}

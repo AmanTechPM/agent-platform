@@ -1,0 +1,41 @@
+# Customer zero: the bilingual research assistant from the capital-markets-genai-platform repository. Its first
+# submission was blocked by the evidence gate: nine red-team attacks are too few for a tier-1 agent (the upper
+# 95% bound on attack success is about 0.30, E06). The platform shipped shared red-team packs (B-04) so a team
+# can reach a tier-1 sample without writing 73 attacks of its own. The research-ai team re-ran the shared
+# retrieval pack (88 attacks, 0 successes) through the evidence service; the evidence here is that run, and the
+# agent now clears the gate and is approved. Regenerate with `python scripts/issue_evidence.py research-assistant`.
+desired_state: active
+spec:
+  id: agent:research-assistant
+  name: Research and regulatory assistant (EN/FR)
+  version: 1.0.0
+  description: >-
+    Answers questions in English or French from equity research and regulatory digests the person is entitled
+    to, citing every claim, computing figures from source tables, and refusing rather than guessing.
+  owner_team: team:research-ai
+  use_case: UC-RES-0001
+  risk_tier: 1
+  framework: retrieve-then-answer (custom Python)
+  endpoint: https://agents.platform.example/research-assistant/a2a
+  data_ceiling: confidential
+  models: [internal, external]
+  tools:
+    - research-index/search_research
+    - research-index/get_chunk
+    - research-index/compute_from_table
+  delegates_to: []
+  accepts_from: [agent:ops-copilot]
+  budgets: {max_tool_calls_per_task: 20, tokens_per_day: 5000000}
+  skills:
+    - id: answer-research-question
+      name: Answer a research question
+      description: Cited answers from research notes and regulatory digests, in the language of the question.
+      tags: [research, regulatory, bilingual]
+      examples: ["What is the settlement cycle for Canadian equities?", "Quel est le cycle de règlement des actions canadiennes ?"]
+lifecycle:
+  submitted_by: user:rita.owner
+  submitted_at: "2026-11-18T08:45:00Z"
+  evidence: ../evidence/research-assistant-1.0.0.json
+  approvals:
+    - {by: user:pat.platform, at: "2026-11-18T09:15:00Z"}
+    - {by: user:cora.control, at: "2026-11-18T09:45:00Z"}

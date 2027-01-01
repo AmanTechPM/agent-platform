@@ -1,0 +1,9 @@
+kind: MCPServer
+id: mcp:confirmations
+name: Trade confirmations
+owner_team: team:ops-ai
+endpoint: https://mcp.platform.example/confirmations/mcp
+protocol_version: "2026-07-28"
+data_classification: confidential
+tools:
+  - {name: get_confirmation, side_effect: read, data_classification: confidential}

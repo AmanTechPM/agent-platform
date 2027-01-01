@@ -1,0 +1,18 @@
+kind: MCPServer
+id: mcp:comms
+name: Counterparty communications and escalation
+owner_team: team:ops-ai
+endpoint: https://mcp.platform.example/comms/mcp
+protocol_version: "2026-07-28"
+data_classification: confidential
+tools:
+  - name: send_counterparty_message
+    side_effect: external
+    data_classification: confidential
+    approvals: 1
+    approver_roles: [ops_analyst, ops_supervisor]
+  - name: escalate
+    side_effect: write
+    data_classification: confidential
+    approvals: 0
+    approval_exemption: Opens an internal ticket only; always allowed so a person sees every exception.

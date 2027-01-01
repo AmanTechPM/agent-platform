@@ -1,0 +1,268 @@
+# The platform backlog, as data. `agentctl product roadmap` scores it, checks it against capacity, allocation and
+# dependencies, and renders docs/product/roadmap.md (CI fails if the rendered roadmap is stale or a check fails).
+#
+# Scores are the product owner's current estimates. Reach and confidence in particular are assumptions until the
+# discovery interviews (docs/product/discovery/) confirm or correct them; each item names what it assumes.
+
+planning:
+  quarter: 2027-Q1
+  capacity_team_weeks: 52        # four engineers for thirteen weeks
+  buffer: 0.10                   # kept free for incidents, reviews and the unexpected
+  allocation_min:                # minimum share of committed effort per bucket, agreed with engineering leads
+    strategic: 0.35
+    developer_demand: 0.15
+    tech_debt: 0.15
+    operational: 0.10
+    defects: 0.02
+
+scoring:
+  method: RICE                   # reach x impact x confidence / effort (team-weeks)
+  impact: {minimal: 0.25, low: 0.5, medium: 1, high: 2, massive: 3}
+  # Mandatory items (regulatory, model-risk or deprecation deadlines) are committed regardless of score; their
+  # rationale is shown on the roadmap.
+
+items:
+  # ----------------------------------------------------------------------------------------------------- now
+  - id: B-01
+    title: Golden path - `agentctl new` scaffolds a governed agent (SDK, CI, evals, registry record)
+    bucket: strategic
+    status: done
+    reach: 30
+    impact: high
+    confidence: 0.8
+    effort: 10
+    outcome: Median time from `agentctl new` to an approved agent under 5 working days (baseline to be measured in discovery)
+    assumption: Most of the time to production is review back-and-forth that a scaffold with evidence built in removes
+    shipped: "2026-11-19"
+    delivered: >-
+      The agentplatform.sdk package (PlatformClient, Session, GovernedAgent/Capability, Outcome, Trace) so an
+      agent's code is route-then-act with no token, assertion or audience handling; `agentctl new` scaffolds a
+      valid, importable starter; the ops copilot and investigator were rebuilt on it with a parity test; a
+      conformance kit (`certify` / `agentctl certify`) and a release-gate framework suite
+
+  - id: B-02
+    title: Framework adapters, starting with the OpenAI Agents SDK and LangGraph
+    bucket: developer_demand
+    status: done
+    reach: 25
+    impact: high
+    confidence: 0.6
+    effort: 6
+    depends_on: [B-01]
+    outcome: Teams keep their framework and inherit identity, gateways, approvals and tracing with under 20 lines of glue
+    assumption: These two frameworks cover most teams building agents; to confirm in interviews
+    shipped: "2026-11-19"
+    delivered: >-
+      A GovernedToolbox seam and thin adapters onto each framework's native extension point - openai_agents
+      (function tools) and langgraph (a graph node) - plus FunctionToolAgent for the framework-agnostic case.
+      A framework's tool call routes through a governed session; an undeclared tool is refused in the toolbox,
+      a declared one is still scope- and ceiling-checked at the gateway
+
+  - id: B-03
+    title: Persistent, highly available registry, token index and revocation store
+    bucket: tech_debt
+    status: now
+    mandatory: Production readiness - the MVP keeps state in memory
+    reach: 40
+    impact: high
+    confidence: 0.9
+    effort: 8
+    outcome: Control plane survives a node loss with no lost approvals or revocations; RPO 0, RTO under 5 minutes
+
+  - id: B-04
+    title: Shared red-team packs, so teams can reach tier-1 sample sizes without writing 73 attacks each
+    bucket: strategic
+    status: done
+    reach: 15
+    impact: high
+    confidence: 0.7
+    effort: 4
+    outcome: The research assistant (customer zero, blocked at E06) passes the evidence gate with a shared pack
+    shipped: "2026-11-18"
+    delivered: >-
+      Three archetype packs (retrieval, tool-using, orchestrator), bilingual EN/FR, each expanding to 88 attacks
+      (>= the 73-attack tier-1 floor); an evidence service that runs a pack against a target and issues gate-shaped
+      Evidence; the research assistant re-ran the retrieval pack (0/88) and cleared the gate
+    assumption: Attack sets are reusable across agents of the same kind (retrieval, tool-using, orchestrator)
+
+  - id: B-05
+    title: MCP 2026-07-28 migration kit - stateless servers, deprecated roots/sampling/logging, conformance checks
+    bucket: tech_debt
+    status: now
+    mandatory: Deprecated MCP features have a twelve-month window; migrating late means a flag day
+    reach: 40
+    impact: medium
+    confidence: 0.8
+    effort: 5
+    outcome: Every registered MCP server declares 2026-07-28 and passes the conformance check
+
+  - id: B-06
+    title: Revocation service-level dashboard and alerts (fleet-wide time to refuse, push delivery loss)
+    bucket: operational
+    status: now
+    reach: 40
+    impact: medium
+    confidence: 0.8
+    effort: 3
+    outcome: Alert when fleet-wide time to refuse exceeds 2 s at p99 or push loss exceeds 2%
+
+  - id: B-07
+    title: Tool-contract drift check - registered tools vs what each MCP server exposes at runtime
+    bucket: strategic
+    status: now
+    reach: 40
+    impact: high
+    confidence: 0.7
+    effort: 4
+    outcome: A tool added to a server without a registry change is refused and reported within one deploy
+
+  - id: B-09
+    title: Denials carry a remediation hint, not only a reason code
+    bucket: defects
+    status: now
+    reach: 30
+    impact: medium
+    confidence: 0.8
+    effort: 1
+    outcome: Fewer "why was I denied?" support tickets per onboarded team (baseline to be measured)
+    assumption: Most support load in a new platform is developers decoding denials
+
+  - id: B-10
+    title: Discovery ranking by skill and tag, with a "similar agents exist" warning at registration
+    bucket: developer_demand
+    status: now
+    reach: 20
+    impact: medium
+    confidence: 0.7
+    effort: 2
+    outcome: Fewer duplicate agents registered for the same job
+    assumption: Teams build agents that already exist because they cannot find them
+
+  - id: B-16
+    title: Evidence recertification - re-run tier-1 evaluations every 90 days; suspend on regression
+    bucket: operational
+    status: done
+    mandatory: Model-risk policy requires periodic revalidation of tier-1 agents
+    reach: 40
+    impact: medium
+    confidence: 0.8
+    effort: 3
+    outcome: >-
+      Every serving tier-1 agent is re-evaluated at 90 days: refreshed if it still clears the gate, suspended at
+      once if it regressed, and otherwise flagged to its owning team - none is silently left on stale evidence
+    shipped: "2026-11-18"
+    delivered: >-
+      A recertification driver over the registry's stale-evidence sweep that re-runs the shared pack through the
+      evidence service; a clean re-run refreshes evidence in place, a regression suspends the agent at once
+      (E06), and an agent the platform cannot re-evaluate is reported for its owning team to revalidate
+
+  # ---------------------------------------------------------------------------------------------------- next
+  - id: B-08
+    title: Cedar policy engine behind the same decision contract, shadow-run against the built-in checks
+    bucket: tech_debt
+    status: next
+    reach: 40
+    impact: medium
+    confidence: 0.6
+    effort: 6
+    outcome: Identical decisions on every policy test and a week of shadow traffic before switching
+
+  - id: B-11
+    title: Federation - import agents from cloud registries (AWS, Microsoft, Google) as governed drafts
+    bucket: strategic
+    status: next
+    reach: 20
+    impact: high
+    confidence: 0.5
+    effort: 8
+    depends_on: [B-03]
+    outcome: One discovery plane across cloud and on-premises agents; no cloud agent serves without platform approval
+    assumption: Teams will keep building on cloud agent platforms; replacing them is neither possible nor desirable
+
+  - id: B-12
+    title: Cost attribution and chargeback per agent and team from gateway telemetry
+    bucket: strategic
+    status: next
+    reach: 40
+    impact: medium
+    confidence: 0.7
+    effort: 6
+    depends_on: [B-13]
+    outcome: Every model and tool call attributed to an agent, a team and a use case; monthly statement per team
+
+  - id: B-13
+    title: OpenTelemetry GenAI export with pinned convention versions (the conventions are still in development)
+    bucket: operational
+    status: next
+    reach: 40
+    impact: medium
+    confidence: 0.7
+    effort: 4
+    outcome: Traces for every delegation chain in the firm's observability stack; a convention change is a config change
+
+  - id: B-14
+    title: Progressive tool discovery for large MCP catalogues
+    bucket: strategic
+    status: next
+    reach: 15
+    impact: medium
+    confidence: 0.5
+    effort: 5
+    depends_on: [B-05]
+    outcome: Agents with access to hundreds of tools load only what a task needs
+    assumption: Tool-selection accuracy is already a problem for the largest agents; measure before building
+
+  - id: B-15
+    title: Self-service onboarding portal - submit, see gate results, request and track approvals
+    bucket: developer_demand
+    status: next
+    reach: 30
+    impact: medium
+    confidence: 0.6
+    effort: 8
+    depends_on: [B-01, B-03]
+    outcome: No onboarding step needs a ticket to the platform team
+
+  # --------------------------------------------------------------------------------------------------- later
+  - id: B-17
+    title: Inbound gateway for clients' agents (A2A, signed cards, per-client entitlements)
+    bucket: strategic
+    status: later
+    reach: 5
+    impact: massive
+    confidence: 0.4
+    effort: 12
+    depends_on: [B-03, B-11]
+    outcome: External agents use firm services under the same identity, policy and audit as internal ones
+    assumption: Clients will want to reach firm platforms with their own agents within two years
+
+  - id: B-18
+    title: Policy what-if - control partners replay a week of decisions against a proposed rule
+    bucket: strategic
+    status: later
+    reach: 10
+    impact: medium
+    confidence: 0.6
+    effort: 4
+    depends_on: [B-08]
+    outcome: Every new enforce-mode rule ships with its measured impact on real traffic
+
+  - id: B-19
+    title: Caller-attenuated delegation - the caller narrows what the callee may do
+    bucket: strategic
+    status: later
+    reach: 10
+    impact: medium
+    confidence: 0.5
+    effort: 4
+    outcome: An orchestrator can delegate read-only work to an agent that also holds write tools
+
+  - id: B-20
+    title: A2A multi-tenancy (the v1.0 tenant field) for shared agents serving several desks
+    bucket: tech_debt
+    status: later
+    reach: 10
+    impact: low
+    confidence: 0.5
+    effort: 3
+    outcome: One agent deployment serves several desks with separate entitlements and audit

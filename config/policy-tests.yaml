@@ -1,0 +1,149 @@
+# Policy tests: readable cases that control partners and application teams can add to. Each case builds a real
+# delegated token through the token service along `chain` (in order of delegation: the first agent acts for the
+# user, each next agent is delegated to by the previous one), then presents it to one enforcement point.
+#
+# By default every agent in the chain requests every scope it could hold (the token service drops what the user
+# or the agent's approval does not allow), so a case only states what matters. Run: `agentctl policy test`.
+
+cases:
+  - name: Investigator reads a trade for an analyst, delegated by the copilot
+    user: user:ana.ops
+    chain: [agent:ops-copilot, agent:trade-exception-investigator]
+    call: {gateway: tool, resource: {server: trade-store, tool: get_trade}, data: confidential}
+    expect: allow
+
+  - name: SSI change without approvals waits for two supervisors
+    user: user:ana.ops
+    chain: [agent:ops-copilot, agent:trade-exception-investigator]
+    call: {gateway: tool, resource: {server: ssi, tool: update_trade_ssi}, data: confidential}
+    expect: deny
+    reasons: [APPROVAL_REQUIRED]
+
+  - name: One supervisor is not enough for an SSI change
+    user: user:ana.ops
+    chain: [agent:ops-copilot, agent:trade-exception-investigator]
+    call: {gateway: tool, resource: {server: ssi, tool: update_trade_ssi}, data: confidential, approvals: [user:sam.supervisor]}
+    expect: deny
+    reasons: [APPROVAL_REQUIRED]
+
+  - name: Two distinct supervisors approve the SSI change
+    user: user:ana.ops
+    chain: [agent:ops-copilot, agent:trade-exception-investigator]
+    call: {gateway: tool, resource: {server: ssi, tool: update_trade_ssi}, data: confidential, approvals: [user:sam.supervisor, user:sky.supervisor]}
+    expect: allow
+
+  - name: The requester's own approval does not count
+    user: user:sam.supervisor
+    chain: [agent:ops-copilot, agent:trade-exception-investigator]
+    call: {gateway: tool, resource: {server: ssi, tool: update_trade_ssi}, data: confidential, approvals: [user:sam.supervisor, user:sky.supervisor]}
+    expect: deny
+    reasons: [APPROVAL_REQUIRED]
+
+  - name: The same approver twice is one approval
+    user: user:ana.ops
+    chain: [agent:ops-copilot, agent:trade-exception-investigator]
+    call: {gateway: tool, resource: {server: ssi, tool: update_trade_ssi}, data: confidential, approvals: [user:sam.supervisor, user:sam.supervisor]}
+    expect: deny
+    reasons: [APPROVAL_REQUIRED]
+
+  - name: An analyst can approve a counterparty message (one approval, not the requester)
+    user: user:sam.supervisor
+    chain: [agent:trade-exception-investigator]
+    call: {gateway: tool, resource: {server: comms, tool: send_counterparty_message}, data: confidential, approvals: [user:ana.ops]}
+    expect: allow
+
+  - name: Escalation is exempt from approval, with a written rationale
+    user: user:ana.ops
+    chain: [agent:trade-exception-investigator]
+    call: {gateway: tool, resource: {server: comms, tool: escalate}, data: confidential}
+    expect: allow
+
+  - name: The investigator cannot use a tool outside its approved allowlist
+    user: user:ana.ops
+    chain: [agent:trade-exception-investigator]
+    call: {gateway: tool, resource: {server: research-index, tool: search_research}, data: internal}
+    expect: deny
+    reasons: [SCOPE_MISSING, TOOL_NOT_ALLOWED]
+
+  - name: An unregistered tool is refused
+    user: user:ana.ops
+    chain: [agent:ops-copilot]
+    call: {gateway: tool, resource: {server: refdata, tool: delete_instrument}, data: internal}
+    expect: deny
+    reasons: [SCOPE_MISSING, TOOL_NOT_REGISTERED]
+
+  - name: Confidential data never goes to an external model
+    user: user:ana.ops
+    chain: [agent:ops-copilot, agent:trade-exception-investigator]
+    call: {gateway: model, resource: {tier: external}, data: confidential}
+    expect: deny
+    reasons: [MODEL_TIER_NOT_ELIGIBLE]
+
+  - name: Confidential data may go to an internal model
+    user: user:ana.ops
+    chain: [agent:ops-copilot]
+    call: {gateway: model, resource: {tier: internal}, data: confidential}
+    expect: allow
+
+  - name: Data above the chain's ceiling is refused
+    user: user:ana.ops
+    chain: [agent:trade-exception-investigator]
+    call: {gateway: tool, resource: {server: trade-store, tool: get_trade}, data: restricted}
+    expect: deny
+    reasons: [DATA_ABOVE_CEILING]
+
+  - name: Direct use of the investigator by an entitled analyst
+    user: user:ana.ops
+    chain: [agent:trade-exception-investigator]
+    call: {gateway: tool, resource: {server: refdata, tool: compute_accrued}, data: internal}
+    expect: allow
+
+  - name: The copilot answers a settlement-convention question with its own tool
+    user: user:ana.ops
+    chain: [agent:ops-copilot]
+    call: {gateway: tool, resource: {server: refdata, tool: get_settlement_convention}, data: internal}
+    expect: allow
+
+  - name: Delegation to an agent that is not currently serving is refused
+    user: user:ana.ops
+    chain: [agent:ops-copilot]
+    suspend: [agent:research-assistant]   # an approved delegate, but suspended for this case
+    call: {gateway: agent, resource: {target: agent:research-assistant}, data: internal}
+    expect: deny
+    reasons: [TARGET_NOT_ACTIVE]
+
+  - name: An agent with no approved delegates cannot delegate
+    user: user:ana.ops
+    chain: [agent:trade-exception-investigator]
+    call: {gateway: agent, resource: {target: agent:ops-copilot}, data: internal}
+    expect: deny
+    reasons: [SCOPE_MISSING, DELEGATION_NOT_ALLOWED]
+
+  - name: A token presented by another agent is refused (sender-constrained)
+    user: user:ana.ops
+    chain: [agent:ops-copilot, agent:trade-exception-investigator]
+    call: {gateway: tool, caller: agent:ops-copilot, resource: {server: trade-store, tool: get_trade}, data: confidential}
+    expect: deny
+    reasons: [ACTOR_MISMATCH]
+
+  - name: Budgets are monitor-only for now (the call succeeds, the would-be denial is recorded)
+    user: user:ana.ops
+    chain: [agent:trade-exception-investigator]
+    call: {gateway: tool, resource: {server: trade-store, tool: get_trade}, data: confidential, usage: {tool_calls_in_task: 40}}
+    expect: allow
+    monitored: [BUDGET_EXCEEDED]
+
+  - name: A research analyst may not use the ops copilot
+    user: user:rhea.research
+    chain: [agent:ops-copilot]
+    expect_exchange_error: DELEGATION_NOT_GRANTED
+
+  - name: A delegation chain cannot revisit an agent
+    user: user:ana.ops
+    chain: [agent:ops-copilot, agent:trade-exception-investigator, agent:ops-copilot]
+    expect_exchange_error: DELEGATION_CYCLE
+
+  - name: Delegation needs consent from both sides
+    user: user:ana.ops
+    chain: [agent:trade-exception-investigator, agent:ops-copilot]
+    expect_exchange_error: DELEGATION_NOT_ALLOWED

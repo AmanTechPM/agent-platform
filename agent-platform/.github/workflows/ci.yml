@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: lint and tests (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest --cov=agentplatform --cov-report=term-missing --cov-fail-under=90
+
+  eval-gate:
+    name: eval suites + release gate
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - name: Misuse catalogue, policy tests, revocation model, performance, reach, customer zero
+        run: agentctl eval run --out reports/ci
+      - name: Release gate
+        run: agentctl eval gate --report reports/ci/report.json
+      - name: Policy tests (readable output for reviewers)
+        run: agentctl policy test
+      - name: Roadmap is current and passes capacity, allocation and dependency checks
+        run: agentctl product roadmap --check
+      - name: Generated docs (reach diagrams, OpenAPI contract) are current
+        run: agentctl docs --check
+      - name: Job summary
+        if: always()
+        run: cat reports/ci/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: eval-report
+          path: reports/ci

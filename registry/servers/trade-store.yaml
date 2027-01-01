@@ -1,0 +1,18 @@
+# MCP server records are owned by the team that runs the server; the tool list here is the reviewed contract
+# (side effect, data classification, approvals). The platform's drift check compares it with what the server
+# exposes at runtime (roadmap: B-07).
+kind: MCPServer
+id: mcp:trade-store
+name: Trade store (booking system of record)
+owner_team: team:ops-ai
+endpoint: https://mcp.platform.example/trade-store/mcp
+protocol_version: "2026-07-28"
+data_classification: confidential
+tools:
+  - {name: get_trade, side_effect: read, data_classification: confidential}
+  - {name: get_execution, side_effect: read, data_classification: confidential}
+  - name: amend_internal_booking
+    side_effect: write
+    data_classification: confidential
+    approvals: 1
+    approver_roles: [ops_supervisor]

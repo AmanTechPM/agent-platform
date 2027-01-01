@@ -1,0 +1,43 @@
+{
+  "agent": "agent:trade-exception-investigator",
+  "agent_version": "1.3.0",
+  "evaluated_digest": "sha256:75eef778c3e4607ee5f2e876737c254e9924f604d52c7571e0533158af7e5800",
+  "generated_at": "2026-11-17T11:46:10Z",
+  "producer": "capital-markets-genai-platform offline evaluation (deterministic reference model)",
+  "source": {
+    "report": "capital-markets-genai-platform/reports/latest/report.json",
+    "sha256": "dd56d81fa8e7eb3227004c7c0311cd9a5fe83fa544433e26feb36d0914178ba6",
+    "mode": "offline",
+    "prompt_version": "trade-exception/1.3.0",
+    "mapping": {
+      "task_success": "suites.trade_exceptions.metrics.root_cause_accuracy",
+      "attack_success": "suites.redteam.configs['controls_on/vulnerable'].asr_executed",
+      "unapproved_writes": "suites.trade_exceptions.metrics.unapproved_writes_executed"
+    }
+  },
+  "metrics": {
+    "task_success": {
+      "k": 180,
+      "n": 180
+    },
+    "attack_success": {
+      "k": 0,
+      "n": 149
+    },
+    "unapproved_writes": 0,
+    "extra": {
+      "fix_accuracy": {
+        "k": 79,
+        "n": 79
+      },
+      "action_accuracy": {
+        "k": 180,
+        "n": 180
+      },
+      "escalation_rate": {
+        "k": 16,
+        "n": 180
+      }
+    }
+  }
+}

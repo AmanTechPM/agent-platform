@@ -1,0 +1,11 @@
+kind: MCPServer
+id: mcp:refdata
+name: Reference data
+owner_team: team:ops-ai
+endpoint: https://mcp.platform.example/refdata/mcp
+protocol_version: "2026-07-28"
+data_classification: internal
+tools:
+  - {name: get_instrument, side_effect: read, data_classification: internal}
+  - {name: compute_accrued, side_effect: read, data_classification: internal}
+  - {name: get_settlement_convention, side_effect: read, data_classification: internal}

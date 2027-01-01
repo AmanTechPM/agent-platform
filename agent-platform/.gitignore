@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Local state and generated artefacts
+.agentplatform/
+reports/*
+!reports/latest/
+
+# Secrets (the platform generates its keys in memory; nothing key-like belongs in the repo)
+.env
+*.pem
+*.key
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
